@@ -95,23 +95,11 @@ function size(){
   stars=Array.from({length:Math.min(1100,W*H/1000)},()=>({a:Math.random()*7,r:Math.sqrt(Math.random())*R,s:Math.random()<.04?2.4:Math.random()+.4}));
 }
 size();addEventListener('resize',size);
-let ac,an,bins,lvl=0,filante=null,avale=false;
-// les basses sont calculées à part : le son du lecteur reste direct
-async function analyse(){
-  const octets=Uint8Array.from(atob(song.src.split(',')[1]),c=>c.charCodeAt(0));
-  const audio=await new Promise((ok,ko)=>ac.decodeAudioData(octets.buffer,ok,ko));
-  const d=audio.getChannelData(0),pas=Math.floor(audio.sampleRate/30),res=[];
-  let bas=0,max=0,somme=0;
-  for(let i=0;i<d.length;i++){
-    bas+=(d[i]-bas)*.02;somme+=bas*bas;
-    if(i%pas===pas-1){const v=Math.sqrt(somme/pas);res.push(v);if(v>max)max=v;somme=0}
-  }
-  bins=res.map(v=>v/(max||1));
-}
+let ac,filante=null,avale=false;
 function sound(){
   try{
     if(!ac)ac=new AudioContext();
-    if(!an){an=true;analyse().catch(()=>{})}
+    
     const a=ac,o=a.createOscillator(),f=a.createBiquadFilter(),v=a.createGain();
     o.type='sawtooth';o.frequency.value=38;f.type='lowpass';f.frequency.value=120;v.gain.value=0;
     o.connect(f).connect(v).connect(a.destination);o.start();a.resume();
@@ -132,12 +120,6 @@ function frame(t){
   hx+=(mx-hx)*k;hy+=(my-hy)*k;
   const m=Math.min(1,q*2),cx=W/2+(hx-W/2)*m,cy=H/2+(hy-H/2)*m;
   g.fillStyle=`rgba(7,7,10,${1-q*.75})`;g.fillRect(0,0,W,H);
-  let basse=0;
-  if(bins&&!song.paused&&!song.muted)basse=bins[Math.floor(song.currentTime*30)]||0;
-  lvl+=((calm||!done?0:basse**3)-lvl)*.3;
-  if(lvl>.01){const halo=g.createRadialGradient(cx,cy,0,cx,cy,R);halo.addColorStop(0,`rgba(255,157,77,${lvl*.3})`);halo.addColorStop(1,'rgba(255,157,77,0)');g.fillStyle=halo;g.fillRect(0,0,W,H)}
-  const pfp=document.querySelector('.av');
-  pfp.style.transform=`scale(${1+lvl*.25})`;pfp.style.boxShadow=`0 0 0 2px #ffffff55,0 0 ${lvl*40}px ${lvl*14}px #ff9d4d`;
   for(const s of stars){
     if(!calm){s.a+=(.0003+q*4/(s.r+60))*dt;s.r-=(.03+q*q*9)*dt}
     if(s.r<hole){s.r=R*(.6+Math.random()*.4);s.a=Math.random()*7}
@@ -147,7 +129,7 @@ function frame(t){
     s.ox=((s.ox||0)+(s.vx||0)*dt)*Math.pow(.96,dt);s.oy=((s.oy||0)+(s.vy||0)*dt)*Math.pow(.96,dt);
     s.vx=(s.vx||0)*Math.pow(.85,dt);s.vy=(s.vy||0)*Math.pow(.85,dt);
     s.px=x+s.ox;s.py=y+s.oy;
-    g.fillRect(s.px,s.py,s.s*(1+lvl*1.6),s.s*(1+lvl*1.6));
+    g.fillRect(s.px,s.py,s.s,s.s);
   }
   if(!calm){
     if(!filante&&Math.random()<.005*dt)filante={x:Math.random()*W,y:Math.random()*H*.5,vx:(Math.random()<.5?-1:1)*(9+Math.random()*6),vy:4+Math.random()*3,t:1};
